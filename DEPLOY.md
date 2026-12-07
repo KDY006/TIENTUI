@@ -201,3 +201,26 @@ Nếu bạn đã nhập dữ liệu thật ở chế độ **Dữ liệu mẫu**
    - **Đăng nhập xong bị quay về local hoặc báo lỗi URL**: kiểm tra **Site URL** và **Redirect URLs** trong **Supabase → Authentication → URL Configuration** đã có chính xác `https://<ten-project>.pages.dev/`.
    - **Lỗi không tạo được tài khoản lần đầu (`signup_disabled`)**: kiểm tra **Allow new users to sign up** trong **Supabase → Authentication → Sign In / Providers** có đang bật cho lần đăng nhập đầu tiên hay không.
    - **Đăng nhập được nhưng sổ trống hoặc báo lỗi quyền**: đối chiếu Gmail trong `supabase/schema.sql` (`tientui_allowed_user`) phải trùng khớp với `VITE_ALLOWED_EMAIL` trên Cloudflare Pages, và kiểm tra `VITE_SUPABASE_URL` trỏ đúng project đã chạy SQL.
+
+---
+
+## 7. Quản lý gói miễn phí để tránh phát sinh chi phí
+
+Nguyên tắc an toàn nhất: **không thêm thẻ thanh toán / Billing** vào bất kỳ dịch vụ nào trong 4 dịch vụ dưới đây. Khi không có thẻ liên kết, các dịch vụ sẽ chỉ dừng hoặc tạm khóa ở ngưỡng Free chứ không tự trừ tiền.
+
+1. **Cloudflare Pages** ([https://dash.cloudflare.com/](https://dash.cloudflare.com/)):
+   - Kiểm tra mục **Billing** ở menu tài khoản (góc trên/trái): bảo đảm chưa thêm thẻ thanh toán và đang dùng gói **Free**.
+   - TIENTUI chỉ xuất ra file tĩnh (`dist/`), **không** dùng Pages Functions / Workers / R2 / Images nên không phát sinh cước ngoài luồng.
+   - Tránh bấm nâng cấp lên **Workers Paid** hoặc **Pro**, và tránh bật các dịch vụ lưu trữ trả phí (R2, Stream, Images) nếu không dùng.
+   - Gói Free cho phép **500 lượt build/tháng**; chỉ push code lên nhánh `main` khi thực sự cần cập nhật bản online.
+2. **Supabase** ([https://supabase.com/dashboard](https://supabase.com/dashboard)):
+   - Kiểm tra **Organization → Billing**: bảo đảm đang ở gói **Free – $0/month** và **không** gắn thẻ thanh toán.
+   - Gói Free giới hạn **500 MB** dung lượng database (dữ liệu thu chi cá nhân dạng chữ/số rất nhẹ, thường chỉ tốn vài MB).
+   - Lưu ý: project Free sẽ **tự tạm dừng (Pause)** nếu không có truy cập trong 7 ngày liên tiếp; khi gặp trạng thái tạm dừng chỉ cần vào Dashboard bấm **Restore project** (hoàn toàn miễn phí, không mất dữ liệu).
+3. **Google Cloud** ([https://console.cloud.google.com/](https://console.cloud.google.com/)):
+   - Kiểm tra menu trái **Billing**: bảo đảm project `TIENTUI` **không** liên kết với bất kỳ **Billing account** nào.
+   - Tính năng **Google Auth Platform / OAuth Client ID** để đăng nhập Google là **miễn phí** và không yêu cầu thẻ thanh toán.
+   - Tuyệt đối **không** tạo Billing account hay bật các API tính phí (Google Maps, Gemini API trả phí, Cloud Run...) trong project này.
+4. **GitHub** ([https://github.com/](https://github.com/)):
+   - Repository cá nhân (kể cả **Private**) đều **miễn phí** trên gói GitHub Free và không cần thẻ thanh toán.
+   - Không cần thêm file `.github/workflows/` (GitHub Actions) vì Cloudflare Pages tự build trực tiếp khi bạn push code.
