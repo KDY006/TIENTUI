@@ -60,7 +60,7 @@ security invoker
 set search_path = ''
 as $$
   select (select auth.uid()) = owner_id
-     and lower((select auth.jwt()) ->> 'email') = lower('YOUR_GMAIL@gmail.com')
+     and lower((select auth.jwt()) ->> 'email') = lower('bongrong009kk@gmail.com')
      and (select auth.jwt()) -> 'app_metadata' ->> 'provider' = 'google';
 $$;
 
