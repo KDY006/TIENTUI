@@ -1,0 +1,35 @@
+# Dependencies, builds, and test output
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Local tooling and deployment caches
+/.qa/
+/.agents/skills/
+/.impeccable/config.local.json
+/.wrangler/
+/supabase/.temp/
+/supabase/.branches/
+
+# Personal spreadsheets and app exports
+/*.xlsx
+/*.xls
+/*.csv
+TIENTUI-*.xlsx
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

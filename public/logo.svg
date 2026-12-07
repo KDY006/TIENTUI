@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 48" fill="none">
+  <defs>
+    <linearGradient id="tt-l-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+    <linearGradient id="tt-l-bar" x1="11" y1="14" x2="37" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+  </defs>
+  <!-- Icon mark -->
+  <rect x="4" y="4" width="40" height="40" rx="11" fill="url(#tt-l-bg)" />
+  <rect x="15.5" y="9" width="3.5" height="6" rx="1.75" fill="#34D399" />
+  <rect x="29" y="9" width="3.5" height="6" rx="1.75" fill="#34D399" />
+  <rect x="12" y="13.5" width="24" height="6.5" rx="3.25" fill="url(#tt-l-bar)" />
+  <rect x="20.75" y="22.5" width="6.5" height="15.5" rx="3.25" fill="#F8FAFC" />
+  <!-- Wordmark -->
+  <text x="54" y="32" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.5">
+    <tspan fill="#0F172A">TIEN</tspan><tspan fill="#059669">TUI</tspan>
+  </text>
+</svg>
