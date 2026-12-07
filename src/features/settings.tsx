@@ -74,19 +74,19 @@ function BudgetForm({ month, limit }: { month: string; limit: number | null }) {
 
 
 
-const clearPhrase = 'xóa toàn bộ giao dịch'
+const clearPhrase = 'xóa toàn bộ dữ liệu'
 
 function TransactionData({ onCleared }: { onCleared: () => void }) {
   const [confirming, setConfirming] = useState(false)
   const [cleared, setCleared] = useState(false)
   return <section className="surface settings-panel transaction-data" aria-labelledby="transaction-data-title">
-    <h2 id="transaction-data-title">Dữ liệu giao dịch</h2>
-    <p className="settings-detail">Xóa lịch sử thu chi và quỹ chung của tất cả các tháng.</p>
+    <h2 id="transaction-data-title">Dữ liệu tài khoản</h2>
+    <p className="settings-detail">Xóa giao dịch, ghi chú ngày, ghi chú tuần và hạn mức của mọi tháng.</p>
     <div className="data-actions">
       <Button variant="danger" onClick={() => { setCleared(false); setConfirming(true) }}>
-        <Trash2 size={16} /> Xóa toàn bộ giao dịch
+        <Trash2 size={16} /> Xóa toàn bộ dữ liệu
       </Button>
-      {cleared && <span className="success-message" role="status"><CircleCheck size={17} /> Đã xóa toàn bộ giao dịch.</span>}
+      {cleared && <span className="success-message" role="status"><CircleCheck size={17} /> Đã xóa toàn bộ dữ liệu.</span>}
     </div>
     {confirming && <ClearTransactionsDialog close={() => setConfirming(false)} onCleared={() => {
       setCleared(true)
@@ -97,11 +97,11 @@ function TransactionData({ onCleared }: { onCleared: () => void }) {
 }
 
 function ClearTransactionsDialog({ close, onCleared }: { close: () => void; onCleared: () => void }) {
-  const { deleteAllEntries, pending } = useLedger()
+  const { clearUserData, pending } = useLedger()
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const hasPendingEntries = pending.some(operation => operation.entries)
+  const hasPendingEntries = pending.length > 0
   const canDelete = confirmation === clearPhrase && !hasPendingEntries && !busy
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
@@ -110,7 +110,7 @@ function ClearTransactionsDialog({ close, onCleared }: { close: () => void; onCl
     setBusy(true)
     setError('')
     try {
-      await deleteAllEntries()
+      await clearUserData(confirmation)
       onCleared()
     } catch {
       setError('Chưa xóa được toàn bộ giao dịch. Kiểm tra kết nối rồi thử lại.')
@@ -120,12 +120,12 @@ function ClearTransactionsDialog({ close, onCleared }: { close: () => void; onCl
   }
 
   return <Dialog open onOpenChange={open => !open && !busy && close()}>
-    <DialogContent title="Xóa toàn bộ giao dịch?" description="Toàn bộ giao dịch của tài khoản sẽ bị xóa vĩnh viễn, kể cả các tháng ngoài kỳ đang xem. Thao tác này không thể hoàn tác.">
+    <DialogContent title="Xóa toàn bộ dữ liệu?" description="Giao dịch, hạn mức, ghi chú ngày và ghi chú tuần của tài khoản sẽ bị xóa vĩnh viễn ở mọi kỳ. Thao tác này không thể hoàn tác.">
       <form className="form-stack" onSubmit={confirm}>
         <p id="clear-phrase" className="dialog-hint">Nhập đúng <strong>{clearPhrase}</strong> để xác nhận.</p>
         <label>Câu xác nhận<Input aria-describedby="clear-phrase" autoComplete="off" spellCheck={false}
           value={confirmation} disabled={busy} onChange={event => setConfirmation(event.target.value)} /></label>
-        {hasPendingEntries && <p className="dialog-hint" role="status">Đang lưu giao dịch. Vui lòng đợi trong giây lát.</p>}
+        {hasPendingEntries && <p className="dialog-hint" role="status">Đang lưu dữ liệu. Vui lòng đợi trong giây lát.</p>}
         {error && <ErrorNotice>{error}</ErrorNotice>}
         <div className="dialog-actions">
           <Button variant="outline" onClick={close} disabled={busy}>Hủy</Button>

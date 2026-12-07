@@ -2,6 +2,14 @@
 
 TIENTUI chạy trên Cloudflare Pages, dùng Supabase để lưu dữ liệu và Google để đăng nhập. Bạn sẽ đăng nhập bằng một Gmail, sau đó đóng đăng ký ở Supabase. Người khác có thể mở URL website. Quyền truy cập sổ tài chính được kiểm tra bằng Gmail, nhà cung cấp Google và mã người dùng trong cơ sở dữ liệu.
 
+## Phương án miễn phí được chọn
+
+- **Cloudflare Pages Free** phục vụ bản build Vite trong `dist/` qua CDN. Dùng tên miền `*.pages.dev` đi kèm và tích hợp GitHub. Với cấu hình tĩnh của TIENTUI, số lượt tải tài nguyên tĩnh không giới hạn và gói Free có 500 lượt build mỗi tháng. [Giá Cloudflare Pages](https://developers.cloudflare.com/pages/functions/pricing/) · [Giới hạn Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/)
+- **Supabase Free tại Singapore (`ap-southeast-1`)** chạy PostgreSQL và Google Auth gần người dùng ở Việt Nam. Trình duyệt kết nối trực tiếp với Supabase. Gói Free có 500 MB cơ sở dữ liệu mỗi project và project có thể bị tạm dừng sau một tuần không hoạt động. Khi đó, mở lại project trong Dashboard trước khi dùng ứng dụng. [Vùng Supabase](https://supabase.com/docs/guides/platform/regions) · [Giá Supabase](https://supabase.com/pricing)
+
+Giữ cả hai dịch vụ ở gói Free và dùng URL `pages.dev` để triển khai với chi phí thuê dịch vụ 0 đồng trong giới hạn các gói này.
+
+
 ## 1. Chuẩn bị dự án Supabase
 
 1. Tạo project Supabase riêng cho TIENTUI. Chọn vùng **Southeast Asia (Singapore)** nếu phù hợp.
@@ -58,6 +66,8 @@ Nếu dữ liệu đang ở `localhost:5173`, hãy mở đúng địa chỉ đó
 6. Sau khi deploy, lấy URL HTTPS thực tế do Pages cấp, ví dụ `https://tientui.pages.dev/`. Trong Supabase **URL Configuration**, đổi **Site URL** thành URL đó và thêm URL chính xác vào **Redirect URLs**. Giữ URL local nếu còn phát triển trên máy. Callback đăng ký ở Google vẫn trỏ về Supabase.
 
 [Tích hợp Git trên Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Cài đặt build Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/)
+
+Với project Supabase đã tồn tại, chạy [clear-user-data.sql](supabase/clear-user-data.sql) trong SQL Editor trước khi deploy phiên bản có chức năng xóa toàn bộ dữ liệu.
 
 ## 6. Kiểm tra website sau khi deploy
 

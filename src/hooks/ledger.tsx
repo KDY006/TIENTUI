@@ -19,16 +19,16 @@ let nextOperation = 0
 function useLedgerStore(repository: Repository, userId: string) {
   const queryClient = useQueryClient()
   const [pending, setPending] = useState<Pending[]>([])
-  const entryWrites = useRef(0)
-  const clearingEntries = useRef(false)
+  const dataWrites = useRef(0)
+  const clearingData = useRef(false)
   const savingWeeks = useRef(new Set<string>())
   const transactionsKey = [userId, 'transactions'] as const
   const notesKey = [userId, 'notes'] as const
   const weekNotesKey = [userId, 'week-notes'] as const
 
   async function write(changes: Omit<Pending, 'id'>, save: () => Promise<void>) {
-    if (changes.entries && clearingEntries.current) throw new Error('Đang xóa toàn bộ giao dịch.')
-    if (changes.entries) entryWrites.current++
+    if (clearingData.current) throw new Error('Đang xóa toàn bộ giao dịch.')
+    dataWrites.current++
     const operation = { ...changes, id: ++nextOperation }
     const key = changes.entries ? transactionsKey : notesKey
     setPending(current => [...current, operation])
@@ -50,7 +50,7 @@ function useLedgerStore(repository: Repository, userId: string) {
         queryClient.setQueryData<DailyNote[]>(notesKey, current => current && merge(current, notes))
       }
     } finally {
-      if (changes.entries) entryWrites.current--
+      dataWrites.current--
       setPending(current => current.filter(item => item.id !== operation.id))
       void queryClient.invalidateQueries({ queryKey: key })
     }
@@ -68,16 +68,14 @@ function useLedgerStore(repository: Repository, userId: string) {
     deleteEntry(id: string) {
       return write({ entries: { upsert: [], remove: [id] } }, () => repository.deleteTransaction(id))
     },
-    async deleteAllEntries() {
-      if (clearingEntries.current || entryWrites.current > 0) throw new Error('Vui lòng đợi giao dịch hiện tại xử lý xong.')
-      clearingEntries.current = true
+    async clearUserData(confirmation: string) {
+      if (clearingData.current || dataWrites.current > 0 || savingWeeks.current.size > 0) throw new Error('Vui lòng đợi giao dịch hiện tại xử lý xong.')
+      clearingData.current = true
       try {
-        await repository.deleteAllTransactions()
-        await queryClient.cancelQueries({ queryKey: transactionsKey })
-        queryClient.setQueriesData<Transaction[]>({ queryKey: transactionsKey }, emptyTransactions)
-        void queryClient.invalidateQueries({ queryKey: transactionsKey })
+        await repository.clearUserData(confirmation)
+        await queryClient.resetQueries({ queryKey: [userId] })
       } finally {
-        clearingEntries.current = false
+        clearingData.current = false
       }
     },
     saveNote(note: DailyNote, isNew: boolean) {
@@ -92,6 +90,7 @@ function useLedgerStore(repository: Repository, userId: string) {
       return write({ notes: { upsert: [], remove: [id] } }, () => repository.deleteNote(id))
     },
     async saveWeekNote(weekStart: string, content: string) {
+      if (clearingData.current) throw new Error('Đang xóa dữ liệu.')
       if (savingWeeks.current.has(weekStart)) throw new Error('Ghi chú tuần đang được lưu.')
       savingWeeks.current.add(weekStart)
       try {
@@ -108,6 +107,7 @@ function useLedgerStore(repository: Repository, userId: string) {
       }
     },
     async saveWeekNotes(entries: WeekNote[]) {
+      if (clearingData.current) throw new Error('Đang xóa dữ liệu.')
       const normalized = entries.filter(item => item.content.trim())
       if (!normalized.length) return
       const weeks = normalized.map(item => item.week_start)
@@ -127,10 +127,16 @@ function useLedgerStore(repository: Repository, userId: string) {
       }
     },
     async saveBudget(month: string, budget: Budget) {
-      await repository.saveBudget(month, budget)
-      const queryKey = [userId, 'budget', month]
-      await queryClient.cancelQueries({ queryKey })
-      queryClient.setQueryData(queryKey, budget)
+      if (clearingData.current) throw new Error('Đang xóa dữ liệu.')
+      dataWrites.current++
+      try {
+        await repository.saveBudget(month, budget)
+        const queryKey = [userId, 'budget', month]
+        await queryClient.cancelQueries({ queryKey })
+        queryClient.setQueryData(queryKey, budget)
+      } finally {
+        dataWrites.current--
+      }
     },
   }
 }

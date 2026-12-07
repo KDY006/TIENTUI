@@ -18,7 +18,7 @@ export type Repository = {
   insertTransactions: (rows: Transaction[]) => Promise<void>
   updateTransaction: (row: Transaction) => Promise<void>
   deleteTransaction: (id: string) => Promise<void>
-  deleteAllTransactions: () => Promise<void>
+  clearUserData: (confirmation: string) => Promise<void>
   notes: (signal?: AbortSignal) => Promise<DailyNote[]>
   saveNote: (note: DailyNote, isNew: boolean) => Promise<void>
   saveNotes: (notes: DailyNote[]) => Promise<void>
@@ -75,8 +75,8 @@ export function liveRepository(userId: string): Repository {
     async deleteTransaction(id) {
       requireRow(await db.from('transactions').delete().eq('id', id).eq('user_id', userId).select('id'))
     },
-    async deleteAllTransactions() {
-      const { error } = await db.from('transactions').delete().eq('user_id', userId)
+    async clearUserData(confirmation) {
+      const { error } = await db.rpc('clear_user_data', { confirmation })
       if (error) throw error
     },
     notes(signal) {
@@ -171,8 +171,9 @@ export function demoRepository(): Repository {
     async deleteTransaction(id) {
       write(ledger => ({ ...ledger, transactions: ledger.transactions.filter(row => row.id !== id) }))
     },
-    async deleteAllTransactions() {
-      write(ledger => ({ ...ledger, transactions: [] }))
+    async clearUserData(confirmation) {
+      if (confirmation !== 'xóa toàn bộ dữ liệu') throw new Error('Invalid confirmation')
+      write(ledger => ({ ...ledger, transactions: [], notes: [], weekNotes: [], budgets: {} }))
     },
     async notes() { return read().notes },
     async saveNote(note, isNew) {
