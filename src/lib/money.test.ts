@@ -19,6 +19,7 @@ describe('VNĐ', () => {
 describe('cú pháp nhập nhanh', () => {
   it.each([
     ['"Lương tháng 12": +15tr', 'Lương tháng 12', 'income', 15_000_000],
+    ['Ăn lẩu:q-250k', 'Ăn lẩu', 'fund_out', 250_000],
     ['Cà phê: -30k', 'Cà phê', 'expense', 30_000],
     ['“Ăn tối: phần chung”: 250k', 'Ăn tối: phần chung', 'fund_out', 250_000],
     ['Góp quỹ: 2tr', 'Góp quỹ', 'fund_in', 2_000_000],

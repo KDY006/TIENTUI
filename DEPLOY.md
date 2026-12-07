@@ -1,0 +1,68 @@
+# Đưa TIENTUI lên Internet cho một người dùng
+
+TIENTUI chạy trên Cloudflare Pages, dùng Supabase để lưu dữ liệu và Google để đăng nhập. Bạn sẽ đăng nhập bằng một Gmail, sau đó đóng đăng ký ở Supabase. Người khác có thể mở URL website. Quyền truy cập sổ tài chính được kiểm tra bằng Gmail, nhà cung cấp Google và mã người dùng trong cơ sở dữ liệu.
+
+## 1. Chuẩn bị dự án Supabase
+
+1. Tạo project Supabase riêng cho TIENTUI. Chọn vùng **Southeast Asia (Singapore)** nếu phù hợp.
+2. Mở [supabase/schema.sql](supabase/schema.sql). Trong bản sẽ chạy ở **SQL Editor**, thay `YOUR_GMAIL@gmail.com` bằng địa chỉ Gmail bạn thực sự dùng. Giữ placeholder trong bản commit lên GitHub.
+3. Với project mới, chạy toàn bộ schema. Nếu đã có schema cũ thiếu bảng ghi chú tuần, chạy [weekly-notes.sql](supabase/weekly-notes.sql).
+4. Nếu cần chuyển dữ liệu từ bản dùng thử, chạy thêm [import-local-ledger.sql](supabase/import-local-ledger.sql) sau khi có đầy đủ bảng.
+5. Lấy **Project URL** và khóa **publishable** hoặc **anon** để cấu hình frontend.
+
+## 2. Thiết lập đăng nhập bằng Google
+
+1. Trong Google Cloud Console, tạo project, thiết lập **Google Auth Platform** và chọn đối tượng **External** nếu dùng Gmail cá nhân. Nếu dùng chế độ **Testing**, thêm Gmail của bạn vào **Test users**.
+2. Tạo OAuth client loại **Web application**. Trong **Authorized redirect URIs**, dán callback lấy từ màn hình cấu hình Google provider trong Supabase. URL thường là `https://PROJECT_REF.supabase.co/auth/v1/callback`.
+3. Vào **Supabase → Authentication → Sign In / Providers**, bật **Google** và nhập Client ID cùng Client Secret. Với project chỉ dành cho TIENTUI, để Google là provider duy nhất và tắt đăng nhập ẩn danh.
+4. Trong **Authentication → URL Configuration**, tạm đặt **Site URL** là `http://localhost:5173/`. Thêm đúng URL đó vào **Redirect URLs**. Đây là địa chỉ ứng dụng nhận kết quả đăng nhập. Callback ở bước 2 là địa chỉ Google trả kết quả về Supabase.
+
+[Tài liệu Google OAuth của Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Tài liệu Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+
+## 3. Đăng nhập local lần đầu và đóng đăng ký
+
+1. Trên PowerShell, chạy `Copy-Item .env.example .env.local` ở thư mục dự án. Điền các biến sau.
+
+   | Biến | Giá trị |
+   | --- | --- |
+   | `VITE_SUPABASE_URL` | Project URL của Supabase |
+   | `VITE_SUPABASE_ANON_KEY` | Khóa publishable hoặc anon |
+   | `VITE_ALLOWED_EMAIL` | Cùng địa chỉ Gmail đã dùng trong SQL |
+
+2. Chạy `npm ci` nếu chưa cài thư viện, rồi chạy `npm run dev`. Tạm bật **Allow new users to sign up** để Supabase tạo tài khoản cho lần đăng nhập đầu tiên.
+3. Mở `http://localhost:5173/`, bấm **Đăng nhập bằng Google** và chọn Gmail của bạn. Kiểm tra Gmail hiện đúng trong **Supabase → Authentication → Users**.
+4. Tắt **Allow new users to sign up** sau khi đã tạo tài khoản. Kiểm tra danh sách Users để xác nhận Gmail của bạn là tài khoản duy nhất trong project riêng này. Nếu có tài khoản lạ, kiểm tra dữ liệu liên quan trước khi xử lý vì thao tác xóa người dùng có thể kéo theo dữ liệu của họ.
+5. Đăng xuất và đăng nhập lại bằng Gmail của bạn. Thử thêm một cửa sổ riêng tư với Gmail khác để xác nhận tài khoản đó bị từ chối trước khi công bố URL.
+
+Google Client Secret nằm trong cấu hình Google provider của Supabase. Khóa `service_role` và khóa secret của Supabase chỉ dùng phía máy chủ. Các biến `VITE_*` xuất hiện trong mã frontend sau khi build. [Cài đặt đăng ký Supabase Auth](https://supabase.com/docs/guides/auth/general-configuration)
+
+## 4. Chuyển dữ liệu dùng thử đang có
+
+Nếu dữ liệu đang ở `localhost:5173`, hãy mở đúng địa chỉ đó trong cùng hồ sơ trình duyệt đã nhập dữ liệu. Sau khi đăng nhập, vào **Cài đặt → Chuyển dữ liệu từ bản dùng thử → Chuyển vào Supabase**. Kiểm tra lại số giao dịch, ghi chú và hạn mức trước khi mở bản online. Bản dùng thử vẫn được giữ trong trình duyệt để đối chiếu.
+
+## 5. Deploy từ GitHub lên Cloudflare Pages
+
+1. Chạy `npm test` và `npm run build`. Kiểm tra `git status --short` trước khi commit. Giữ `.env.example` trong repo và giữ `.env.local`, tệp Excel cá nhân cùng khóa bí mật trên máy.
+2. Commit và push mã nguồn mới nhất lên nhánh muốn deploy trong repo GitHub. Có thể dùng repo riêng tư và cấp quyền Cloudflare chỉ cho repo này.
+3. Mở **Cloudflare Dashboard → Workers & Pages**, chọn tạo ứng dụng **Pages** và kết nối GitHub. Chọn repo TIENTUI và đúng nhánh production, ví dụ `main`.
+4. Dùng các cài đặt build sau.
+
+   | Cài đặt | Giá trị |
+   | --- | --- |
+   | Root directory | Thư mục gốc repo, nơi có `package.json` |
+   | Build command | `npm run build` |
+   | Build output directory | `dist` |
+   | Node.js | `22.16.0` hoặc bản tương thích từ 22.12 trở lên |
+
+5. Thêm ba biến `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` và `VITE_ALLOWED_EMAIL` vào môi trường **Production** của Pages. Nếu đổi biến sau lần build đầu tiên, chạy lại deploy để Vite đưa giá trị mới vào bản build.
+6. Sau khi deploy, lấy URL HTTPS thực tế do Pages cấp, ví dụ `https://tientui.pages.dev/`. Trong Supabase **URL Configuration**, đổi **Site URL** thành URL đó và thêm URL chính xác vào **Redirect URLs**. Giữ URL local nếu còn phát triển trên máy. Callback đăng ký ở Google vẫn trỏ về Supabase.
+
+[Tích hợp Git trên Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Cài đặt build Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/)
+
+## 6. Kiểm tra website sau khi deploy
+
+- Mở URL HTTPS trong cửa sổ riêng tư và xác nhận ứng dụng mở màn hình đăng nhập.
+- Đăng nhập bằng Gmail được cấp quyền. Kiểm tra dữ liệu đã chuyển từ bản local và thử lưu một ghi chú.
+- Đăng xuất và kiểm tra Gmail khác bị từ chối. Kiểm tra **Authentication → Users** vẫn chỉ có tài khoản dự kiến.
+- Nếu bị lỗi callback, đối chiếu **callback Supabase** trong Google Cloud và **URL website** trong Redirect URLs của Supabase.
+- Nếu đăng nhập được nhưng sổ trống, đối chiếu Gmail ở schema SQL với `VITE_ALLOWED_EMAIL` và kiểm tra bản local cùng bản deploy đang dùng chung Project URL.

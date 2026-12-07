@@ -188,7 +188,7 @@ function NoteForm({ date, note, close }: { date: string; note?: DailyNote; close
 }
 
 export function QuickHelp({ close }: { close: () => void }) {
-  const examples = { income: 'Lương: +15tr', expense: 'Cà phê: -30k', fund_in: 'Góp quỹ: q+2tr', fund_out: 'Ăn lẩu: 250k' }
+  const examples = { income: 'Lương: +15tr', expense: 'Cà phê: -30k', fund_in: 'Góp quỹ: q+2tr', fund_out: 'Ăn lẩu:q-250k' }
   return <Dialog open onOpenChange={open => !open && close()}>
     <DialogContent title="Cú pháp nhập nhanh" description={<>Gõ ghi chú và số tiền trong ô ngày, sau đó nhấn <kbd>Enter</kbd>.</>}>
       <dl className="syntax-list">{transactionTypes.map(type => <div key={type}>

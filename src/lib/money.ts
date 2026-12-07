@@ -5,7 +5,7 @@ export const flow = {
   income: { label: 'Thu cá nhân', sign: '+', input: '+' },
   expense: { label: 'Chi cá nhân', sign: '−', input: '-' },
   fund_in: { label: 'Góp quỹ', sign: '+', input: 'q+' },
-  fund_out: { label: 'Tiêu quỹ', sign: '−', input: '' },
+  fund_out: { label: 'Tiêu quỹ', sign: '−', input: 'q-' },
 } satisfies Record<TransactionType, { label: string; sign: string; input: string }>
 
 const moneyFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })
@@ -14,8 +14,8 @@ const grouped = /^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/
 const decimal = /^\d+[.,]\d{1,2}$/
 const maxAmount = 9_999_999_999_999
 const currencyUnit = /\s*(?:vnđ|vnd|đồng|đ|₫)\s*$/iu
-const signPattern = /^(q\+|[+−-])/i
-const signTypes = { '+': 'income', '-': 'expense', '−': 'expense', 'q+': 'fund_in' } as const
+const signPattern = /^(q[+-]|[+−-])/i
+const signTypes = { '+': 'income', '-': 'expense', '−': 'expense', 'q+': 'fund_in', 'q-': 'fund_out' } as const
 type SignPrefix = keyof typeof signTypes
 
 function amountPrefix(text: string) {
@@ -93,7 +93,7 @@ function amountStart(value: string, quick: boolean) {
     if (colon < 0) return value.length
     start = colon + 1
   }
-  const prefix = /^\s*(?:(?:q\+|[+−-])\s*)?/i.exec(value.slice(start))?.[0] ?? ''
+  const prefix = /^\s*(?:(?:q[+-]|[+−-])\s*)?/i.exec(value.slice(start))?.[0] ?? ''
   return start + prefix.length
 }
 

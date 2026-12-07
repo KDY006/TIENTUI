@@ -61,7 +61,7 @@ Các biến `VITE_*` được đưa vào mã chạy trên trình duyệt. Hãy g
 | `Lương: +15tr` | Thu cá nhân |
 | `Cà phê: -30k` | Chi cá nhân |
 | `Góp quỹ: q+2tr` | Góp quỹ |
-| `Ăn tối: 250k` | Tiêu quỹ |
+| `Ăn tối:q-250k` | Tiêu quỹ |
 
 ### Quy ước dữ liệu
 

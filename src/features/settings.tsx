@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 
+import { LocalDataTransfer } from './local-data-transfer'
+
 export function Settings({ month, setMonth, onTransactionsCleared }: {
   month: string
   setMonth: (month: string) => void
@@ -24,6 +26,7 @@ export function Settings({ month, setMonth, onTransactionsCleared }: {
       {budget.isError && <ErrorNotice retry={() => void budget.refetch()}>Chưa tải được hạn mức tháng.</ErrorNotice>}
       {budget.isPending ? <Loading /> : budget.data !== undefined && <BudgetForm key={month} month={month} limit={budget.data} />}
     </section>
+    <LocalDataTransfer />
     <TransactionData onCleared={onTransactionsCleared} />
   </>
 }
