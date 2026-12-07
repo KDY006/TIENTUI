@@ -46,7 +46,16 @@ Google Client Secret nằm trong cấu hình Google provider của Supabase. Kh�
 
 ## 4. Chuyển dữ liệu dùng thử đang có
 
-Nếu dữ liệu đang ở `localhost:5173`, hãy mở đúng địa chỉ đó trong cùng hồ sơ trình duyệt đã nhập dữ liệu. Sau khi đăng nhập, vào **Cài đặt → Chuyển dữ liệu từ bản dùng thử → Chuyển vào Supabase**. Kiểm tra lại số giao dịch, ghi chú và hạn mức trước khi mở bản online. Bản dùng thử vẫn được giữ trong trình duyệt để đối chiếu.
+Nếu bản local đã đăng nhập Google và dữ liệu đang nằm trong Supabase, đi thẳng đến mục 5. Dùng cùng project Supabase và cùng Gmail cho bản online để đọc cùng dữ liệu.
+
+Nếu bản local còn hiện **Dữ liệu mẫu**, hãy chuyển dữ liệu trước khi dùng website online.
+
+1. Mở đúng `http://localhost:5173/` bằng trình duyệt và hồ sơ đang chứa dữ liệu. Cùng một máy, `localhost`, `127.0.0.1` và mỗi cổng có vùng lưu riêng. Giữ dữ liệu trang trong trình duyệt cho đến khi đã đối chiếu xong.
+2. Kiểm tra đã chạy [import-local-ledger.sql](supabase/import-local-ledger.sql) trong **SQL Editor** của đúng project Supabase sau khi tạo đầy đủ bảng.
+3. Điền `.env.local` như mục 3 rồi dừng và chạy lại Vite. Nếu muốn Vite báo lỗi khi cổng 5173 đang bận, chạy `npm run dev -- --port 5173 --strictPort`. Mở lại đúng URL cũ và đăng nhập bằng Gmail được cấp quyền.
+4. Vào **Cài đặt → Chuyển dữ liệu từ bản dùng thử → Chuyển vào Supabase**. Đợi thông báo hoàn tất. Ứng dụng sao chép giao dịch, ghi chú ngày, ghi chú tuần và hạn mức. Bản lưu trong trình duyệt được giữ để đối chiếu.
+5. Kiểm tra các tháng có dữ liệu, ghi chú và hạn mức trước khi chuyển sang website online. Nếu nút chuyển chưa xuất hiện, kiểm tra lại địa chỉ, hồ sơ trình duyệt và trạng thái đăng nhập.
+
 
 ## 5. Deploy từ GitHub lên Cloudflare Pages
 
@@ -62,7 +71,7 @@ Nếu dữ liệu đang ở `localhost:5173`, hãy mở đúng địa chỉ đó
    | Build output directory | `dist` |
    | Node.js | `22.16.0` hoặc bản tương thích từ 22.12 trở lên |
 
-5. Thêm ba biến `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` và `VITE_ALLOWED_EMAIL` vào môi trường **Production** của Pages. Nếu đổi biến sau lần build đầu tiên, chạy lại deploy để Vite đưa giá trị mới vào bản build.
+5. Thêm ba biến `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` và `VITE_ALLOWED_EMAIL` vào môi trường **Production** của Pages. Dùng cùng ba giá trị đã thiết lập ở local để website truy cập đúng project và Gmail. Nếu đổi biến sau lần build đầu tiên, chạy lại deploy để Vite đưa giá trị mới vào bản build.
 6. Sau khi deploy, lấy URL HTTPS thực tế do Pages cấp, ví dụ `https://tientui.pages.dev/`. Trong Supabase **URL Configuration**, đổi **Site URL** thành URL đó và thêm URL chính xác vào **Redirect URLs**. Giữ URL local nếu còn phát triển trên máy. Callback đăng ký ở Google vẫn trỏ về Supabase.
 
 [Tích hợp Git trên Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Cài đặt build Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/)
