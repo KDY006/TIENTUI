@@ -36,12 +36,15 @@ npm run dev   # mở http://localhost:5173/
 
 ### Cú pháp nhập nhanh
 
-| Ví dụ | Loại giao dịch |
+| Ví dụ | Kết quả |
 | --- | --- |
 | `Lương: +15tr` | Thu cá nhân |
 | `Cà phê: -30k` | Chi cá nhân |
 | `Góp quỹ: q+2tr` | Góp quỹ |
-| `Ăn tối: 250k` | Tiêu quỹ |
+| `Ăn tối: q-250k` | Tiêu quỹ |
+| `Dự trù: 250k` | Ghi chú ngày với nội dung `Dự trù: 250k` |
+
+Ô nhập nhanh và tệp Excel dùng cùng quy tắc dấu. Trong bảng giao dịch Excel, đặt tiền tố ở cột **Số tiền**. Tệp xuất giữ các tiền tố này và lưu ghi chú trong trang tính **Ghi chú ngày**.
 
 ### Quy ước dữ liệu
 

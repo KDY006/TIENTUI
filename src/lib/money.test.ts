@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { abbreviatedAmount, formatAmountDraft, formatMoney, parseAmount, parseQuickEntry, parseTransactionParts, typeFromAmountPrefix } from './money'
+import { abbreviatedAmount, formatAmountDraft, formatMoney, parseAmount, parseQuickEntry, parseTransactionAmount, typeFromAmountPrefix } from './money'
 
 describe('VNĐ', () => {
   it.each([
@@ -21,21 +21,20 @@ describe('cú pháp nhập nhanh', () => {
     ['"Lương tháng 12": +15tr', 'Lương tháng 12', 'income', 15_000_000],
     ['Ăn lẩu:q-250k', 'Ăn lẩu', 'fund_out', 250_000],
     ['Cà phê: -30k', 'Cà phê', 'expense', 30_000],
-    ['“Ăn tối: phần chung”: 250k', 'Ăn tối: phần chung', 'fund_out', 250_000],
-    ['Góp quỹ: 2tr', 'Góp quỹ', 'fund_in', 2_000_000],
-    ['NẠP QUỸ tuần: 1,5tr', 'NẠP QUỸ tuần', 'fund_in', 1_500_000],
-    ['Nap quy: 1.5tr', 'Nap quy', 'fund_in', 1_500_000],
+    ['“Ăn tối: phần chung”: q−250k', 'Ăn tối: phần chung', 'fund_out', 250_000],
     ['Chuyển tiền: Q+2tr', 'Chuyển tiền', 'fund_in', 2_000_000],
     ['Góp quỹ đi chơi: -1k', 'Góp quỹ đi chơi', 'expense', 1_000],
-    ['Cuộc góp quỹnh: 1k', 'Cuộc góp quỹnh', 'fund_out', 1_000],
   ])('bóc tách %s', (input, note, type, amount) =>
     expect(parseQuickEntry(input)).toEqual({ note, type, amount }),
+  )
+  it.each(['Góp quỹ: 2tr', '“Dự trù: phần chung”: 250k', 'Dự trù: 1.500.000đ'])(
+    'lưu nguyên dòng không dấu %s', input => expect(parseQuickEntry(input)).toEqual({ content: input }),
   )
   it.each(['Cà phê -30k', ': 30k', 'Lương: +', '"Lương: +15tr', 'Ghi chú: ++2k'])(
     'từ chối %s', input => expect(() => parseQuickEntry(input)).toThrow(),
   )
   it('dùng cùng cú pháp cho số tiền Excel', () =>
-    expect(parseTransactionParts('Góp quỹ', 'q+ 2tr')).toEqual({ note: 'Góp quỹ', type: 'fund_in', amount: 2_000_000 }),
+    expect(parseTransactionAmount('q+ 2tr')).toEqual({ type: 'fund_in', amount: 2_000_000 }),
   )
 })
 
@@ -95,8 +94,8 @@ describe('số tiền có đơn vị đồng và viết tắt phần lẻ', () =
   )
 
   it('xử lý dấu của tiền trong Excel, ghi nhanh và form giao dịch', () => {
-    expect(parseTransactionParts('Đi chợ', '-101.148đ')).toEqual({ note: 'Đi chợ', amount: 101_148, type: 'expense' })
-    expect(parseTransactionParts('Nhận tiền', '+4.961.880đ')).toEqual({ note: 'Nhận tiền', amount: 4_961_880, type: 'income' })
+    expect(parseTransactionAmount('-101.148đ')).toEqual({ amount: 101_148, type: 'expense' })
+    expect(parseTransactionAmount('+4.961.880đ')).toEqual({ amount: 4_961_880, type: 'income' })
     expect(parseQuickEntry('Điện: −3tr5')).toEqual({ note: 'Điện', amount: 3_500_000, type: 'expense' })
     expect(typeFromAmountPrefix(' -101.148đ')).toBe('expense')
     expect(typeFromAmountPrefix(' 2tr9')).toBeUndefined()

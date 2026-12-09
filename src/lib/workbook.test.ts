@@ -58,14 +58,19 @@ it('nhập khoản chi có cả triệu và nghìn từ tệp Excel', async () =
     ['08/12/2026', 'Khoản chi 2', '-1tr053k'],
     ['09/12/2026', 'Khoản chi 3', '-4tr030k'],
     ['10/12/2026', 'Khoản chi 4', '-1tr380k'],
+    ['10/12/2026', 'Dự trù', '1tr380k'],
+    ['10/12/2026', 'Ăn lẩu', 'q-250k'],
   ])
   const workbook = xlsx.utils.book_new()
   xlsx.utils.book_append_sheet(workbook, sheet, 'Chi tiêu')
   const file = new File([xlsx.write(workbook, { type: 'array', bookType: 'xlsx' })], 'chi-tieu.xlsx')
-  const { rows } = await readWorkbook(file)
-  expect(rows.map(row => row.issues)).toEqual([undefined, undefined, undefined, undefined])
+  const { rows, dailyNotes } = await readWorkbook(file)
+  expect(rows.every(row => !row.issues)).toBe(true)
   expect(rows.map(row => row.entry && [row.entry.amount, row.entry.type])).toEqual([
-    [1_940_000, 'expense'], [1_053_000, 'expense'], [4_030_000, 'expense'], [1_380_000, 'expense'],
+    [1_940_000, 'expense'], [1_053_000, 'expense'], [4_030_000, 'expense'], [1_380_000, 'expense'], [250_000, 'fund_out'],
+  ])
+  expect(dailyNotes.map(item => item.dailyNote)).toEqual([
+    { note_date: '2026-12-10', content: 'Dự trù: 1tr380k', pin_type: 'none' },
   ])
 })
 
@@ -118,7 +123,7 @@ describe('nhập ghi chú tuần và bảng lịch tuần Excel', () => {
         '5/11',
         '6/11\nĂn chè với Vân: 45k\nLương tháng 10 Sangrimar (4.830.000 - 507.150 10,5% BH): +4.322.850đ',
         '7/11\nTrà sữa: -31k',
-        '8/11\nBún đậu với Vân: 122k',
+        '8/11\nBún đậu với Vân: q-122k',
         'Mua đồ shoppe bánh gấu, chip, cài tóc: 153k\n507.150 10,5% BH',
       ],
       [
@@ -142,12 +147,14 @@ describe('nhập ghi chú tuần và bảng lịch tuần Excel', () => {
       { transaction_date: '2026-11-02', note: 'Cơm tấm Ngân', amount: 35_000, type: 'expense' },
       { transaction_date: '2026-11-03', note: 'Ăn trưa', amount: 30_000, type: 'expense' },
       { transaction_date: '2026-11-04', note: 'Vân gửi tiền mua đồ', amount: 70_000, type: 'income' },
-      { transaction_date: '2026-11-06', note: 'Ăn chè với Vân', amount: 45_000, type: 'fund_out' },
       { transaction_date: '2026-11-06', note: 'Lương tháng 10 Sangrimar (4.830.000 - 507.150 10,5% BH)', amount: 4_322_850, type: 'income' },
       { transaction_date: '2026-11-07', note: 'Trà sữa', amount: 31_000, type: 'expense' },
       { transaction_date: '2026-11-08', note: 'Bún đậu với Vân', amount: 122_000, type: 'fund_out' },
       { transaction_date: '2026-12-28', note: 'Mua quà', amount: 100_000, type: 'expense' },
       { transaction_date: '2027-01-01', note: 'Lì xì', amount: 500_000, type: 'income' },
+    ])
+    expect(result.dailyNotes.map(item => item.dailyNote)).toEqual([
+      { note_date: '2026-11-06', content: 'Ăn chè với Vân: 45k', pin_type: 'none' },
     ])
     expect(errorRows).toHaveLength(1)
     expect(errorRows[0].issues?.[0].cell).toBe('B2 (dòng 3)')
@@ -163,7 +170,7 @@ describe('nhập ghi chú tuần và bảng lịch tuần Excel', () => {
       { rawDate: '3/11', rawNote: 'Sửa lại', rawAmount: '-45k' },
       { defaultYear: 2026 },
     )
-    expect(fixedTx.entry).toEqual({ transaction_date: '2026-11-03', note: 'Sửa lại', amount: 45_000, type: 'expense' })
+    expect(fixedTx).toHaveProperty('entry', { transaction_date: '2026-11-03', note: 'Sửa lại', amount: 45_000, type: 'expense' })
 
     const fixedWn = revalidatePreviewWeekNote(
       { id: 'w1', line: 2, rawWeek: '', rawContent: 'Việc tuần', issues: [{ cell: 'H2', message: 'Thiếu tuần' }] },

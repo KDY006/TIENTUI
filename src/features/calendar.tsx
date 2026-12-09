@@ -1,11 +1,11 @@
 import { ArrowUpRight, CornerDownLeft, Pencil, Plus, StickyNote } from 'lucide-react'
-import { useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
 import { useLedger, useNotes, useTransactions, useWeekNotes } from '@/hooks/ledger'
 import { calendarDays, calendarRange, formatDate, monthOf, monthRange, todayDate, weekdayLabels, weekLabel } from '@/lib/dates'
 import { notesOnDate, totalsFor, type DailyNote, type Transaction } from '@/lib/ledger'
 import { abbreviatedAmount, flow, parseQuickEntry, signedMoney } from '@/lib/money'
 import { amountInputValue } from '@/components/amount-input'
-import { NoteEditor, type EditorTarget } from '@/components/editors'
+import { NoteEditor, WeekNoteEditor, type EditorTarget, type WeekNoteTarget } from '@/components/editors'
 import { ErrorNotice, Loading, MonthPicker, MonthSummary, PageHeading } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 
@@ -21,8 +21,9 @@ type CalendarProps = {
 }
 
 export function Calendar({ month, setMonth, edit, showHelp, quickFailures, setQuickFailure }: CalendarProps) {
-  const { createEntries, saveWeekNote } = useLedger()
+  const { createEntries, appendDailyNote } = useLedger()
   const [noteDate, setNoteDate] = useState<string>()
+  const [weekNoteTarget, setWeekNoteTarget] = useState<WeekNoteTarget>()
   const monthDates = monthRange(month)
   const entries = useTransactions(calendarRange(month))
   const notes = useNotes()
@@ -66,12 +67,13 @@ export function Calendar({ month, setMonth, edit, showHelp, quickFailures, setQu
                 key={date} date={date} isToday={date === today} outsideMonth={monthOf(date) !== month}
                 transactions={byDate.get(date) ?? []} pendingIds={entries.pendingIds}
                 notes={notesOnDate(notes.notes, date)} noteDisabled={notes.isPending || notes.isError}
-                edit={edit} add={createEntries} openNote={() => setNoteDate(date)}
+                edit={edit} add={createEntries} appendNote={appendDailyNote} openNote={() => setNoteDate(date)}
                 failedEntries={quickFailures.filter(item => item.date === date).map(item => item.raw)}
                 setFailed={(raw, failed) => setQuickFailure({ date, raw }, failed)}
               /> : <td key={position} className="outside-month" aria-label="Ngày ngoài phạm vi lịch" />)}
               <CalendarWeekNote start={weekStart} end={weekEnd} content={notesByWeek.get(weekStart) ?? ''}
-                disabled={weekNotes.isPending || weekNotes.isError} save={saveWeekNote} />
+                disabled={weekNotes.isPending || weekNotes.isError}
+                open={() => setWeekNoteTarget({ start: weekStart, end: weekEnd, content: notesByWeek.get(weekStart) ?? '' })} />
             </tr>
           })}</tbody>
         </table>
@@ -82,6 +84,7 @@ export function Calendar({ month, setMonth, edit, showHelp, quickFailures, setQu
       </div>
     </section>
     {noteDate && <NoteEditor date={noteDate} notes={notesOnDate(notes.notes, noteDate)} close={() => setNoteDate(undefined)} />}
+    {weekNoteTarget && <WeekNoteEditor target={weekNoteTarget} close={() => setWeekNoteTarget(undefined)} />}
   </>
 }
 
@@ -95,12 +98,13 @@ type DayProps = {
   noteDisabled: boolean
   edit: CalendarProps['edit']
   add: ReturnType<typeof useLedger>['createEntries']
+  appendNote: ReturnType<typeof useLedger>['appendDailyNote']
   openNote: () => void
   failedEntries: string[]
   setFailed: (input: string, failed: boolean) => void
 }
 
-function CalendarDay({ date, isToday, outsideMonth, transactions, pendingIds, notes, noteDisabled, edit, add, openNote, failedEntries, setFailed }: DayProps) {
+function CalendarDay({ date, isToday, outsideMonth, transactions, pendingIds, notes, noteDisabled, edit, add, appendNote, openNote, failedEntries, setFailed }: DayProps) {
   const [input, setInput] = useState('')
   const [syntaxIssue, setSyntaxIssue] = useState('')
   const errorId = useId()
@@ -125,11 +129,18 @@ function CalendarDay({ date, isToday, outsideMonth, transactions, pendingIds, no
       setSyntaxIssue((issue as Error).message)
       return
     }
+    if (!parsed.type && noteDisabled) {
+      setSyntaxIssue('Chưa tải được ghi chú ngày. Vui lòng thử lại sau.')
+      return
+    }
     const submitted = input
     setSyntaxIssue('')
     setInput('')
     setFailed(submitted, false)
-    void add([{ ...parsed, transaction_date: date }]).catch(() => {
+    const saving = parsed.type
+      ? add([{ ...parsed, transaction_date: date }])
+      : appendNote(date, parsed.content)
+    void saving.catch(() => {
       setFailed(submitted, true)
     })
   }
@@ -152,12 +163,12 @@ function CalendarDay({ date, isToday, outsideMonth, transactions, pendingIds, no
         <input className="tabular" aria-label={`Nhập nhanh ngày ${label}`} value={input}
           onChange={event => { setInput(amountInputValue(event, input, true)); setSyntaxIssue('') }}
           aria-invalid={!!syntaxIssue} aria-describedby={syntaxIssue ? errorId : amountHint ? amountHintId : undefined} placeholder="Nhập nhanh…" />
-        <button type="submit" aria-label={`Lưu giao dịch ngày ${label}`} disabled={!input.trim()}><Plus size={14} /></button>
+        <button type="submit" aria-label={`Lưu nhập nhanh ngày ${label}`} disabled={!input.trim()}><Plus size={14} /></button>
       </form>
       {amountHint && !syntaxIssue && <p className="amount-equivalent calendar-amount" id={amountHintId}>{amountHint}</p>}
       {syntaxIssue && <p id={errorId} className="cell-error" role="alert">{syntaxIssue}</p>}
       {failedEntries.map(item => <button key={item} type="button" className="cell-error failed-entry" title={item}
-        aria-label={`Khôi phục giao dịch chưa lưu: ${item}`} onClick={event => {
+        aria-label={`Khôi phục nội dung chưa lưu: ${item}`} onClick={event => {
           if (input.trim() && input !== item) return
           setInput(item)
           event.currentTarget.parentElement?.querySelector('input')?.focus()
@@ -173,59 +184,22 @@ type WeekNoteProps = {
   end: string
   content: string
   disabled: boolean
-  save: (weekStart: string, content: string) => Promise<void>
+  open: () => void
 }
 
-function CalendarWeekNote({ start, end, content, disabled, save }: WeekNoteProps) {
+function CalendarWeekNote({ start, end, content, disabled, open }: WeekNoteProps) {
   const headingId = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [draft, setDraft] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(false)
   const heading = weekLabel({ start, end })
-
-  function closeEditor() {
-    setDraft(null)
-    setError(false)
-    requestAnimationFrame(() => trigger.current?.focus())
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const text = draft?.trim() ?? ''
-    if (saving || disabled || text === content) return
-    setSaving(true)
-    setError(false)
-    try {
-      await save(start, text)
-      closeEditor()
-    } catch {
-      setError(true)
-    } finally {
-      setSaving(false)
-    }
-  }
 
   return <td className="week-note-cell">
     <div className="week-note-content">
       <div className="week-note-title tabular" id={headingId}>{heading}</div>
-      {draft === null ? <button type="button" className={`week-note-trigger${content ? ' has-content' : ''}`}
-        ref={trigger} disabled={disabled} aria-describedby={headingId} title={content ? 'Sửa ghi chú tuần' : undefined}
-        onClick={() => setDraft(content)}>
+      <button type="button" className={`week-note-trigger${content ? ' has-content' : ''}`}
+        disabled={disabled} aria-describedby={headingId} title={content ? 'Sửa ghi chú tuần' : undefined}
+        onClick={open}>
         {content ? <><span>{content}</span><Pencil size={13} aria-hidden="true" /></> :
           <><Plus size={14} aria-hidden="true" /> <span>Thêm ghi chú</span></>}
-      </button> : <form className="week-note-form" onSubmit={submit}>
-        <textarea className="input" rows={3} aria-label={`Ghi chú ${heading.toLowerCase()}`} value={draft} autoFocus
-          placeholder="Việc đáng nhớ trong tuần…" disabled={saving}
-          onChange={event => { setDraft(event.target.value); setError(false) }} />
-        {error && <p className="cell-error" role="alert">Chưa lưu được ghi chú tuần. Hãy thử lại.</p>}
-        <div className="week-note-actions">
-          <Button variant="ghost" size="sm" onClick={closeEditor} disabled={saving}>Hủy</Button>
-          <Button type="submit" size="sm" disabled={disabled || saving || draft.trim() === content}>
-            {saving ? 'Đang lưu…' : 'Lưu'}
-          </Button>
-        </div>
-      </form>}
+      </button>
     </div>
   </td>
 }

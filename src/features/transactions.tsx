@@ -151,7 +151,7 @@ function ImportDialog({ defaultYear, close }: { defaultYear: number; close: () =
   const [errorsOnly, setErrorsOnly] = useState(false)
   const [previewPage, setPreviewPage] = useState(0)
   const [editingTxId, setEditingTxId] = useState<string | null>(null)
-  const [txDraft, setTxDraft] = useState({ rawDate: '', rawNote: '', rawAmount: '', rawType: '' })
+  const [txDraft, setTxDraft] = useState({ rawDate: '', rawNote: '', rawAmount: '' })
   const [editingDnId, setEditingDnId] = useState<string | null>(null)
   const [dnDraft, setDnDraft] = useState<{ rawDate: string; rawContent: string; rawPinType: PinType }>({ rawDate: '', rawContent: '', rawPinType: 'none' })
   const [editingWnId, setEditingWnId] = useState<string | null>(null)
@@ -307,6 +307,14 @@ function ImportDialog({ defaultYear, close }: { defaultYear: number; close: () =
   async function applyTxEdit(row: PreviewRow) {
     const { revalidatePreviewRow } = await import('@/lib/workbook')
     const updated = revalidatePreviewRow(row, txDraft, { defaultYear: effectiveYear, rolloverYear })
+    if ('rawContent' in updated) {
+      setRows(current => current.filter(item => item.id !== row.id))
+      setDailyNotes(current => [...current, updated])
+      setEditingTxId(null)
+      setActiveTab('dailyNotes')
+      setErrorsOnly(!!updated.issues)
+      return
+    }
     setRows(current => current.map(item => item.id === row.id ? updated : item))
     if (!updated.issues) {
       setEditingTxId(null)
@@ -461,7 +469,7 @@ function ImportDialog({ defaultYear, close }: { defaultYear: number; close: () =
 
   return <Dialog open onOpenChange={open => !open && !saving && close()}>
     <DialogContent className="dialog-wide" title="Nhập giao dịch từ Excel"
-      description="Chọn tệp .xlsx, .xls hoặc .csv (Giao dịch, Ghi chú ngày, Ghi chú tuần hoặc bảng lịch 8 cột T2–CN) để xem trước trước khi lưu.">
+      description="Chọn tệp .xlsx, .xls hoặc .csv để xem trước. Dùng q+ hoặc q- cho giao dịch quỹ. Số tiền không dấu được nhập thành ghi chú ngày.">
       {saved !== undefined ? <div className="import-complete" role="status">
         <p>{completeMessage()}</p>
         <Button onClick={close}>Hoàn tất</Button>
@@ -610,7 +618,7 @@ function ImportDialog({ defaultYear, close }: { defaultYear: number; close: () =
                     <div className="preview-inline-actions">
                       <Button size="sm" variant="outline" aria-label={`Sửa dòng ${row.line}`} onClick={() => {
                         setEditingTxId(row.id)
-                        setTxDraft({ rawDate: row.rawDate, rawNote: row.rawNote, rawAmount: row.rawAmount, rawType: row.rawType ?? '' })
+                        setTxDraft({ rawDate: row.rawDate, rawNote: row.rawNote, rawAmount: row.rawAmount })
                       }}>Sửa</Button>
                       {row.rawDate && row.rawNote && <Button size="sm" variant="outline" aria-label={`Chuyển dòng ${row.line} thành ghi chú ngày`}
                         onClick={() => void convertTxToDailyNote(row)}>Thành ghi chú ngày</Button>}

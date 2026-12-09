@@ -14,12 +14,12 @@ const grouped = /^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/
 const decimal = /^\d+[.,]\d{1,2}$/
 const maxAmount = 9_999_999_999_999
 const currencyUnit = /\s*(?:vnđ|vnd|đồng|đ|₫)\s*$/iu
-const signPattern = /^(q[+-]|[+−-])/i
-const signTypes = { '+': 'income', '-': 'expense', '−': 'expense', 'q+': 'fund_in', 'q-': 'fund_out' } as const
+const signPattern = /^(q[+−-]|[+−-])/i
+const signTypes = { '+': 'income', '-': 'expense', 'q+': 'fund_in', 'q-': 'fund_out' } as const
 type SignPrefix = keyof typeof signTypes
 
 function amountPrefix(text: string) {
-  return signPattern.exec(text.trimStart())?.[0].toLowerCase() as SignPrefix | undefined
+  return signPattern.exec(text.trimStart())?.[0].toLowerCase().replace('−', '-') as SignPrefix | undefined
 }
 
 export function typeFromAmountPrefix(text: string): TransactionType | undefined {
@@ -63,25 +63,21 @@ export function searchText(value: string) {
   return value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd')
 }
 
-export function parseTransactionAmount(rawAmount: string, note: string) {
+export function parseTransactionAmount(rawAmount: string) {
   const text = rawAmount.trim()
   const prefix = amountPrefix(text)
   const amount = parseAmount(text.slice(prefix?.length ?? 0))
-  const contribution = /\b(gop|nap)\s+quy\b/.test(searchText(note))
-  const type: TransactionType = prefix ? signTypes[prefix] : contribution ? 'fund_in' : 'fund_out'
-  return { amount, type }
+  return { amount, type: prefix ? signTypes[prefix] : undefined }
 }
 
-export function parseTransactionParts(rawNote: string, rawAmount: string) {
-  const note = rawNote.trim()
-  if (!note) throw new Error('Nhập ghi chú cho giao dịch.')
-  return { note, ...parseTransactionAmount(rawAmount, note) }
-}
+const quickEntryPattern = /^(?:"([^"]+)"|“([^”]+)”|([^"“”]+))\s*:\s*(\S[\s\S]*)$/u
 
 export function parseQuickEntry(input: string) {
-  const parts = /^(?:"([^"]+)"|“([^”]+)”|([^"“”]+))\s*:\s*(\S[\s\S]*)$/u.exec(input.trim())
-  if (!parts) throw new Error('Dùng cú pháp Ghi chú: số tiền. Ví dụ: Cà phê: -30k.')
-  return parseTransactionParts(parts[1] ?? parts[2] ?? parts[3], parts[4])
+  const parts = quickEntryPattern.exec(input.trim())
+  const note = (parts?.[1] ?? parts?.[2] ?? parts?.[3])?.trim()
+  if (!parts || !note) throw new Error('Nhập nội dung và số tiền, ví dụ Cà phê: -30k.')
+  const { amount, type } = parseTransactionAmount(parts[4])
+  return type ? { note, amount, type } : { content: input }
 }
 
 function amountStart(value: string, quick: boolean) {
@@ -93,7 +89,7 @@ function amountStart(value: string, quick: boolean) {
     if (colon < 0) return value.length
     start = colon + 1
   }
-  const prefix = /^\s*(?:(?:q[+-]|[+−-])\s*)?/i.exec(value.slice(start))?.[0] ?? ''
+  const prefix = /^\s*(?:(?:q[+−-]|[+−-])\s*)?/i.exec(value.slice(start))?.[0] ?? ''
   return start + prefix.length
 }
 
@@ -128,7 +124,9 @@ export function abbreviatedAmount(value: string, quick = false): string | undefi
   const text = value.trim().normalize('NFC').replace(currencyUnit, '')
   if (!/(?:nghìn|triệu|tr|k|m)(?:\s*\d{1,3})?$/iu.test(text)) return
   try {
-    return formatMoney(quick ? parseQuickEntry(value).amount : parseTransactionAmount(value, '').amount)
+    if (!quick) return formatMoney(parseTransactionAmount(value).amount)
+    const parsed = parseQuickEntry(value)
+    if (parsed.type) return formatMoney(parsed.amount)
   } catch {
     return undefined
   }

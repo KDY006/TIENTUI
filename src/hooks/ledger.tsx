@@ -21,6 +21,7 @@ function useLedgerStore(repository: Repository, userId: string) {
   const [pending, setPending] = useState<Pending[]>([])
   const dataWrites = useRef(0)
   const clearingData = useRef(false)
+  const appendingDays = useRef(new Set<string>())
   const savingWeeks = useRef(new Set<string>())
   const transactionsKey = [userId, 'transactions'] as const
   const notesKey = [userId, 'notes'] as const
@@ -80,6 +81,20 @@ function useLedgerStore(repository: Repository, userId: string) {
     },
     saveNote(note: DailyNote, isNew: boolean) {
       return write({ notes: { upsert: [note], remove: [] } }, () => repository.saveNote(note, isNew))
+    },
+    async appendDailyNote(date: string, content: string) {
+      const notes = queryClient.getQueryData<DailyNote[]>(notesKey)
+      if (!notes || appendingDays.current.has(date)) throw new Error('Ghi chú ngày chưa sẵn sàng để lưu.')
+      const existing = notes.find(note => note.note_date === date)
+      const note: DailyNote = existing
+        ? { ...existing, content: `${existing.content}\n${content}` }
+        : { id: crypto.randomUUID(), note_date: date, content, pin_type: 'none' }
+      appendingDays.current.add(date)
+      try {
+        await write({ notes: { upsert: [note], remove: [] } }, () => repository.saveNote(note, !existing))
+      } finally {
+        appendingDays.current.delete(date)
+      }
     },
     saveNotes(notes: DailyNote[]) {
       const normalized = notes.filter(note => note.content.trim())

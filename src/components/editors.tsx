@@ -1,7 +1,7 @@
 import { Check, Pin, Plus, Trash2 } from 'lucide-react'
 import { useId, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLedger } from '@/hooks/ledger'
-import { formatDate, parseDate } from '@/lib/dates'
+import { formatDate, parseDate, weekLabel } from '@/lib/dates'
 import type { DailyNote, PinType, Transaction } from '@/lib/ledger'
 import { abbreviatedAmount, flow, formatAmountDraft, formatMoney, parseTransactionAmount, transactionTypes, typeFromAmountPrefix, type TransactionType } from '@/lib/money'
 import { amountInputValue } from './amount-input'
@@ -42,7 +42,7 @@ export function EntryEditor({ target, close }: { target: EditorTarget; close: ()
       return
     }
     let value: number
-    try { value = parseTransactionAmount(amount, note).amount } catch (issue) {
+    try { value = parseTransactionAmount(amount).amount } catch (issue) {
       setError((issue as Error).message)
       return
     }
@@ -187,14 +187,76 @@ function NoteForm({ date, note, close }: { date: string; note?: DailyNote; close
   </form>
 }
 
+export type WeekNoteTarget = { start: string; end: string; content: string }
+
+export function WeekNoteEditor({ target, close }: { target: WeekNoteTarget; close: () => void }) {
+  const { saveWeekNote } = useLedger()
+  const [content, setContent] = useState(target.content)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const hasExisting = target.content.trim().length > 0
+
+  async function run(nextContent: string, errorMessage: string) {
+    if (saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await saveWeekNote(target.start, nextContent)
+      close()
+    } catch {
+      setError(errorMessage)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmed = content.trim()
+    if (!hasExisting && !trimmed) {
+      setError('Nhập nội dung ghi chú.')
+      return
+    }
+    if (trimmed === target.content) {
+      close()
+      return
+    }
+    void run(trimmed, 'Chưa lưu được ghi chú tuần. Hãy thử lại.')
+  }
+
+  return <Dialog open onOpenChange={open => !open && !saving && close()}>
+    <DialogContent title="Ghi chú tuần" description={weekLabel({ start: target.start, end: target.end })}>
+      {confirm ? <div className="form-stack">
+        <p>Bạn muốn xóa ghi chú tuần này?</p>
+        {error && <ErrorNotice>{error}</ErrorNotice>}
+        <div className="dialog-actions">
+          <Button variant="outline" onClick={() => { setConfirm(false); setError('') }} disabled={saving}>Quay lại</Button>
+          <Button variant="danger" disabled={saving}
+            onClick={() => void run('', 'Chưa xóa được ghi chú tuần. Vui lòng thử lại.')}>Xóa ghi chú</Button>
+        </div>
+      </div> : <form className="form-stack" onSubmit={save}>
+        <label>Nội dung<textarea className="input" rows={4} value={content} placeholder="Việc đáng nhớ trong tuần…"
+          disabled={saving} onChange={event => { setContent(event.target.value); setError('') }} /></label>
+        {error && <ErrorNotice>{error}</ErrorNotice>}
+        <div className="dialog-actions">
+          {hasExisting && <Button className="push-left" variant="ghost" onClick={() => { setConfirm(true); setError('') }} disabled={saving}><Trash2 size={16} /> Xóa</Button>}
+          <Button variant="outline" onClick={close} disabled={saving}>Hủy</Button>
+          <Button type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu ghi chú'}</Button>
+        </div>
+      </form>}
+    </DialogContent>
+  </Dialog>
+}
+
 export function QuickHelp({ close }: { close: () => void }) {
-  const examples = { income: 'Lương: +15tr', expense: 'Cà phê: -30k', fund_in: 'Góp quỹ: q+2tr', fund_out: 'Ăn lẩu:q-250k' }
+  const examples = { income: 'Lương: +15tr', expense: 'Cà phê: -30k', fund_in: 'Góp quỹ: q+2tr', fund_out: 'Ăn lẩu: q-250k' }
   return <Dialog open onOpenChange={open => !open && close()}>
     <DialogContent title="Cú pháp nhập nhanh" description={<>Gõ ghi chú và số tiền trong ô ngày, sau đó nhấn <kbd>Enter</kbd>.</>}>
       <dl className="syntax-list">{transactionTypes.map(type => <div key={type}>
         <dt><i className={`flow-dot ${type}`} />{flow[type].label}</dt><dd><code>{examples[type]}</code></dd>
-      </div>)}</dl>
-      <p className="dialog-hint">Có thể nhập 1,5tr, 2tr9, 1tr940k hoặc 1.500.000đ. Ghi chú có cụm “góp quỹ” hoặc “nạp quỹ” được tính là góp quỹ khi bỏ dấu.</p>
+      </div>)}<div><dt>Ghi chú ngày</dt><dd><code>Dự trù: 250k</code></dd></div></dl>
+      <p className="dialog-hint">Số tiền không có dấu sẽ lưu nguyên dòng vào ghi chú ngày. Có thể nhập 1,5tr, 2tr9, 1tr940k hoặc 1.500.000đ.</p>
     </DialogContent>
   </Dialog>
 }

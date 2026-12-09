@@ -161,7 +161,7 @@ function Workspace({ email, signOut, appearance }: { email?: string; signOut: ()
       {hiddenFailure && <ErrorNotice retry={() => {
         setMonth(monthOf(hiddenFailure.date))
         navigate('lich')
-      }}>Có giao dịch ngày {formatDate(hiddenFailure.date)} chưa được lưu.</ErrorNotice>}
+      }}>Có nội dung nhập nhanh ngày {formatDate(hiddenFailure.date)} chưa được lưu.</ErrorNotice>}
       <Suspense fallback={<Loading />}>
         {page === 'lich' && <Calendar {...pageProps} showHelp={() => setHelp(true)} quickFailures={quickFailures} setQuickFailure={setQuickFailure} />}
         {page === 'tong-quan' && <Dashboard {...pageProps} openBudget={() => navigate('cai-dat')} />}

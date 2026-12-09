@@ -1,7 +1,7 @@
 import type * as XLSX from 'xlsx'
 import { addDays, formatDate, todayDate, weekday, weekLabel } from './dates'
 import type { DailyNote, Entry, PinType, Transaction, WeekNote } from './ledger'
-import { flow, parseQuickEntry, parseTransactionAmount, searchText, transactionTypes, type TransactionType } from './money'
+import { flow, parseQuickEntry, parseTransactionAmount, searchText, transactionTypes, typeFromAmountPrefix, type TransactionType } from './money'
 
 const transactionHeaders = ['Ngày (DD/MM/YYYY)', 'Ghi chú', 'Số tiền']
 const dailyNoteHeaders = ['Ngày (DD/MM/YYYY)', 'Ghi chú ngày', 'Lặp lại']
@@ -23,7 +23,6 @@ export type PreviewRow = {
   rawDate: string
   rawNote: string
   rawAmount: string
-  rawType?: string
 } & ({ entry: Entry; issues?: never } | { entry?: never; issues: CellIssue[] })
 
 export type PreviewDailyNote = {
@@ -33,6 +32,17 @@ export type PreviewDailyNote = {
   rawContent: string
   rawPinType?: string
 } & ({ dailyNote: DailyNoteInput; issues?: never } | { dailyNote?: never; issues: CellIssue[] })
+
+function previewDailyNote(
+  source: Pick<PreviewDailyNote, 'id' | 'line' | 'rawDate'>,
+  content: string,
+  date: string | undefined,
+  issues: CellIssue[] = [],
+): PreviewDailyNote {
+  const base = { ...source, rawContent: content }
+  if (!date || issues.length) return { ...base, issues }
+  return { ...base, dailyNote: { note_date: date, content, pin_type: 'none' } }
+}
 
 export type PreviewWeekNote = {
   id: string
@@ -333,7 +343,7 @@ function parseStandardTransactionsSheet(
   context: DateContext,
   xlsx: typeof XLSX,
   date1904?: boolean,
-): PreviewRow[] {
+): (PreviewRow | PreviewDailyNote)[] {
   const columns = cells[headerIndex].map(value => searchText(String(value).trim()))
   const dateColumn = columns.findIndex(column => column === 'ngay' || column === 'ngay (dd/mm/yyyy)')
   const noteColumn = columns.indexOf('ghi chu')
@@ -344,7 +354,7 @@ function parseStandardTransactionsSheet(
     throw new Error(`Dòng tiêu đề ${headerLine} thiếu cột ${missing.join(', ')}. Kiểm tra lại theo tệp mẫu.`)
   }
 
-  return cells.slice(headerIndex + 1).flatMap<PreviewRow>((row, index) => {
+  return cells.slice(headerIndex + 1).flatMap<PreviewRow | PreviewDailyNote>((row, index) => {
     if (isBlankRow(row)) return []
     const line = headerLine + index + 1
     const issues: CellIssue[] = []
@@ -362,17 +372,24 @@ function parseStandardTransactionsSheet(
     let parsedAmount: ReturnType<typeof parseTransactionAmount> | undefined
     if (!rawAmount) addIssue(amountColumn, 'Thiếu số tiền.')
     else {
-      try { parsedAmount = parseTransactionAmount(rawAmount, rawNote) } catch (error) {
+      try { parsedAmount = parseTransactionAmount(rawAmount) } catch (error) {
         addIssue(amountColumn, (error as Error).message)
       }
     }
 
     const explicitType = typeColumn >= 0 ? String(row[typeColumn] ?? '').trim() : ''
-    const type = explicitType ? parseType(explicitType) : parsedAmount?.type
-    if (explicitType && !type) addIssue(typeColumn, 'Loại giao dịch không hợp lệ.')
-
     const id = `${sheetTag}-tx-${line}`
-    const base = { id, line, rawDate, rawNote, rawAmount, rawType: explicitType || undefined }
+    if (parsedAmount && !parsedAmount.type && rawNote) {
+      return [previewDailyNote({ id, line, rawDate }, `${rawNote}: ${rawAmount}`, parsedDate?.date, issues)]
+    }
+
+    const type = parsedAmount?.type
+    const declaredType = explicitType ? parseType(explicitType) : undefined
+    if (explicitType && !declaredType) addIssue(typeColumn, 'Loại giao dịch không hợp lệ.')
+    else if (type && declaredType && type !== declaredType) {
+      addIssue(amountColumn, `Dùng tiền tố ${flow[declaredType].input} cho loại giao dịch đã chọn.`)
+    }
+    const base = { id, line, rawDate, rawNote, rawAmount }
     if (issues.length || !parsedDate || !parsedAmount || !type) return [{ ...base, issues }]
     return [{ ...base, entry: { transaction_date: parsedDate.date, note: rawNote, amount: parsedAmount.amount, type } }]
   })
@@ -509,12 +526,17 @@ function parseCalendarSheet(
         const id = `${sheetTag}-cal-${++entrySerial}`
         try {
           const parsed = parseQuickEntry(entryLine)
+          if (!parsed.type) {
+            dailyNotes.push(previewDailyNote({ id, line, rawDate: parsedDate.display }, parsed.content, parsedDate.date))
+            continue
+          }
           rows.push({
             id, line, rawDate: parsedDate.display, rawNote: parsed.note, rawAmount: extractQuickAmount(entryLine),
             entry: { transaction_date: parsedDate.date, note: parsed.note, amount: parsed.amount, type: parsed.type },
           })
         } catch (error) {
-          const noteLine = parseDailyNoteLine(entryLine)
+          const rawEntryAmount = extractQuickAmount(entryLine)
+          const noteLine = typeFromAmountPrefix(rawEntryAmount) ? undefined : parseDailyNoteLine(entryLine)
           if (noteLine) {
             dailyNotes.push({
               id: `${sheetTag}-dn-${entrySerial}`, line, rawDate: parsedDate.display, rawContent: noteLine.content,
@@ -592,6 +614,14 @@ export async function readWorkbook(file: File, options?: ReadWorkbookOptions): P
     const columns = headerRow.map(value => searchText(String(value).trim()))
     const sheetTag = `s${sheetIndex}`
 
+    function appendStandardRows() {
+      const parsed = parseStandardTransactionsSheet(cells, headerIndex, headerLine, range, sheetTag, context, xlsx, date1904)
+      for (const row of parsed) {
+        if ('rawContent' in row) dailyNotes.push(row)
+        else rows.push(row)
+      }
+    }
+
     const calendarWithHeaderCol = findCalendarStartColumn(headerRow)
     if (calendarWithHeaderCol >= 0) {
       recognizedAnySheet = true
@@ -626,7 +656,7 @@ export async function readWorkbook(file: File, options?: ReadWorkbookOptions): P
       || (columns.some(c => c === 'ngay' || c === 'ngay (dd/mm/yyyy)') && columns.includes('ghi chu'))
     if (hasTransactionSignature) {
       recognizedAnySheet = true
-      rows.push(...parseStandardTransactionsSheet(cells, headerIndex, headerLine, range, sheetTag, context, xlsx, date1904))
+      appendStandardRows()
       continue
     }
 
@@ -647,9 +677,7 @@ export async function readWorkbook(file: File, options?: ReadWorkbookOptions): P
       continue
     }
 
-    if (sheetIndex === 0 && !recognizedAnySheet) {
-      rows.push(...parseStandardTransactionsSheet(cells, headerIndex, headerLine, range, sheetTag, context, xlsx, date1904))
-    }
+    if (sheetIndex === 0 && !recognizedAnySheet) appendStandardRows()
   }
 
   return { sheetName, rows, dailyNotes, weekNotes, hasShortDates: context.hasShortDates }
@@ -657,14 +685,13 @@ export async function readWorkbook(file: File, options?: ReadWorkbookOptions): P
 
 export function revalidatePreviewRow(
   row: PreviewRow,
-  draft: { rawDate: string; rawNote: string; rawAmount: string; rawType?: string },
+  draft: { rawDate: string; rawNote: string; rawAmount: string },
   options?: ReadWorkbookOptions,
-): PreviewRow {
+): PreviewRow | PreviewDailyNote {
   const issues: CellIssue[] = []
   const rawDate = draft.rawDate.trim()
   const rawNote = draft.rawNote.trim()
   const rawAmount = draft.rawAmount.trim()
-  const rawType = draft.rawType?.trim() || undefined
   const dateContext = createDateContext(options)
   const parsedDate = parseManualDateString(rawDate, dateContext)
   if (!parsedDate) issues.push({ cell: row.issues?.[0]?.cell ?? `Dòng ${row.line}`, message: rawDate ? 'Ngày không hợp lệ, dùng DD/MM/YYYY.' : 'Thiếu ngày giao dịch.' })
@@ -673,19 +700,21 @@ export function revalidatePreviewRow(
   let parsedAmount: ReturnType<typeof parseTransactionAmount> | undefined
   if (!rawAmount) issues.push({ cell: row.issues?.[0]?.cell ?? `Dòng ${row.line}`, message: 'Thiếu số tiền.' })
   else {
-    try { parsedAmount = parseTransactionAmount(rawAmount, rawNote) } catch (error) {
+    try { parsedAmount = parseTransactionAmount(rawAmount) } catch (error) {
       issues.push({ cell: row.issues?.[0]?.cell ?? `Dòng ${row.line}`, message: (error as Error).message })
     }
   }
 
-  const type = rawType ? parseType(rawType) : parsedAmount?.type
-  if (rawType && !type) issues.push({ cell: row.issues?.[0]?.cell ?? `Dòng ${row.line}`, message: 'Loại giao dịch không hợp lệ.' })
+  const type = parsedAmount?.type
+  if (parsedAmount && !type && rawNote) {
+    return previewDailyNote({ id: row.id, line: row.line, rawDate: parsedDate?.display ?? rawDate }, `${rawNote}: ${rawAmount}`, parsedDate?.date, issues)
+  }
 
   if (issues.length || !parsedDate || !parsedAmount || !type) {
-    return { id: row.id, line: row.line, rawDate, rawNote, rawAmount, rawType, issues }
+    return { id: row.id, line: row.line, rawDate, rawNote, rawAmount, issues }
   }
   return {
-    id: row.id, line: row.line, rawDate: parsedDate.display, rawNote, rawAmount, rawType,
+    id: row.id, line: row.line, rawDate: parsedDate.display, rawNote, rawAmount,
     entry: { transaction_date: parsedDate.date, note: rawNote, amount: parsedAmount.amount, type },
   }
 }
@@ -792,7 +821,8 @@ export async function downloadTemplate() {
     ['01/12/2026', 'Lương', '+15tr'],
     ['02/12/2026', 'Cà phê', '-30k'],
     ['03/12/2026', 'Góp quỹ', 'q+2tr'],
-    ['04/12/2026', 'Ăn lẩu', '250k'],
+    ['04/12/2026', 'Ăn lẩu', 'q-250k'],
+    ['05/12/2026', 'Dự trù', '250k'],
   ])
   txSheet['!cols'] = [{ wch: 21 }, { wch: 34 }, { wch: 16 }]
   xlsx.utils.book_append_sheet(workbook, txSheet, 'Giao dịch')
@@ -828,7 +858,7 @@ export async function downloadCalendarTemplate() {
       '05/11/2026\nĂn tối: -30k',
       '06/11/2026\nĂn chè: 45k\nLương: +4.322.850đ',
       '07/11/2026\nTrà sữa: -31k',
-      '08/11/2026\nBún đậu: 122k',
+      '08/11/2026\nBún đậu: q-122k',
       'Mua đồ Shopee: 153k\n507.150 10,5% BH',
     ],
   ])
